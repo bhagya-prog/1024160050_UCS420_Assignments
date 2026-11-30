@@ -1,0 +1,126 @@
+
+import cv2
+import easyocr
+import re
+import os
+import matplotlib.pyplot as plt
+
+# Image filename is already provided
+IMAGE_PATH = r"E:\CC_Assignments\1024160050_UCS420_Assignments\Assignment_9\medicine.png"
+
+
+def preprocess_image(image):
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    enhanced = cv2.equalizeHist(gray)
+    return cv2.GaussianBlur(enhanced, (3, 3), 0)
+
+
+def extract_information(text):
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    combined = " ".join(lines)
+
+    info = {
+        "Possible Medicine Name": "Not detected",
+        "Strength": "Not detected",
+        "Expiry Date": "Not detected",
+        "Batch Number": "Not detected"
+    }
+
+    strength = re.search(
+        r"\b\d+(?:\.\d+)?\s*(?:mg|mcg|g|ml|%|IU)\b",
+        combined, re.I
+    )
+    if strength:
+        info["Strength"] = strength.group()
+
+    expiry = re.search(
+        r"\b(?:EXP(?:IRY|IRES)?\.?)\s*[:\-]?\s*"
+        r"(\d{1,2}[/-]\d{2,4}|\d{4}[/-]\d{1,2})",
+        combined, re.I
+    )
+    if expiry:
+        info["Expiry Date"] = expiry.group(1)
+
+    batch = re.search(
+        r"\b(?:BATCH(?:\s*(?:NO|NUMBER))?|B\.?\s*NO|LOT)"
+        r"\.?\s*[:#\-]?\s*([A-Z0-9][A-Z0-9\-]*)",
+        combined, re.I
+    )
+    if batch:
+        info["Batch Number"] = batch.group(1)
+
+    for line in lines:
+        if (
+            re.search(r"[A-Za-z]{3,}", line)
+            and not re.search(
+                r"\b(EXP|EXPIRY|BATCH|LOT|MFG|"
+                r"MANUFACTURED|DOSAGE|STORAGE|WARNING)\b",
+                line, re.I
+            )
+            and not re.search(
+                r"\b\d+(?:\.\d+)?\s*(?:mg|mcg|ml|g|IU)\b",
+                line, re.I
+            )
+        ):
+            info["Possible Medicine Name"] = line
+            break
+
+    return info
+
+
+def main():
+    print("MEDICINE LABEL READING COGNITIVE ASSISTANT")
+
+    if not os.path.isfile(IMAGE_PATH):
+        print(f"Image not found: {IMAGE_PATH}")
+        print("Keep the image in the same folder as this Python file.")
+        return
+
+    image = cv2.imread(IMAGE_PATH)
+
+    if image is None:
+        print("Unable to read the image.")
+        return
+
+    # Display original image
+    plt.figure(figsize=(7, 5))
+    plt.imshow(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
+    plt.title("Medicine Bottle Image")
+    plt.axis("off")
+    plt.show()
+
+    print("\nLoading OCR model...")
+    reader = easyocr.Reader(["en"], gpu=False)
+
+    processed = preprocess_image(image)
+    results = reader.readtext(processed)
+
+    text_lines = []
+
+    print("\nEXTRACTED TEXT")
+    for box, text, confidence in results:
+        print(f"{text} (Confidence: {confidence:.2f})")
+        text_lines.append(text)
+
+    full_text = "\n".join(text_lines)
+    info = extract_information(full_text)
+
+    print("\nMEDICINE INFORMATION")
+    for key, value in info.items():
+        print(f"{key}: {value}")
+
+    print("\nCOGNITIVE ASSISTANT")
+    if full_text.strip():
+        print("I have analyzed the medicine label.")
+        print("Please verify the extracted information.")
+    else:
+        print("No text detected. Try a clearer image.")
+
+    print(
+        "\nSafety: OCR can make mistakes. Verify all medicine "
+        "information with the original packaging or a pharmacist."
+    )
+
+
+if __name__ == "__main__":
+    main()

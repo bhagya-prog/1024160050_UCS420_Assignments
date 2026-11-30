@@ -1,0 +1,118 @@
+
+import cv2
+import os
+import matplotlib.pyplot as plt
+from deepface import DeepFace
+
+# Image filename is already provided
+IMAGE_PATH = r"E:\CC_Assignments\1024160050_UCS420_Assignments\Assignment_9\face.png"
+
+
+def generate_response(emotion):
+    responses = {
+        "happy": "You appear to be showing a happy expression! "
+                 "Would you like to share what's going well?",
+        "sad": "Your expression may look sad. "
+               "Would you like to talk about how you feel?",
+        "angry": "Your expression may indicate frustration. "
+                 "Would you like to take a short break?",
+        "fear": "Your expression may look worried. "
+                "Would you like to talk about what's on your mind?",
+        "surprise": "You appear to be showing surprise! "
+                    "Did something unexpected happen?",
+        "disgust": "Your expression may indicate discomfort. "
+                   "Would you like to tell me more?",
+        "neutral": "Your expression appears relatively neutral. "
+                   "How can I assist you today?"
+    }
+
+    return responses.get(
+        emotion.lower(),
+        "How can I help you today?"
+    )
+
+
+def main():
+    print("EMOTION-AWARE COGNITIVE ASSISTANT")
+
+    if not os.path.isfile(IMAGE_PATH):
+        print(f"Image not found: {IMAGE_PATH}")
+        print("Keep the image in the same folder as this Python file.")
+        return
+
+    image = cv2.imread(IMAGE_PATH)
+
+    if image is None:
+        print("Unable to read the image.")
+        return
+
+    # Display uploaded face
+    plt.figure(figsize=(7, 5))
+    plt.imshow(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
+    plt.title("Input Facial Image")
+    plt.axis("off")
+    plt.show()
+
+    try:
+        print("\nAnalyzing facial expression...")
+
+        results = DeepFace.analyze(
+            img_path=IMAGE_PATH,
+            actions=["emotion"],
+            detector_backend="opencv",
+            enforce_detection=True,
+            silent=True
+        )
+
+        if isinstance(results, dict):
+            results = [results]
+
+        if not results:
+            print("No face detected.")
+            return
+
+        for i, face in enumerate(results, start=1):
+            emotion_scores = face["emotion"]
+            dominant = face["dominant_emotion"]
+
+            print(f"\nFACE {i}")
+            print("Dominant expression:", dominant)
+
+            print("\nExpression Scores")
+            for emotion, score in sorted(
+                emotion_scores.items(),
+                key=lambda item: item[1],
+                reverse=True
+            ):
+                print(f"{emotion.capitalize()}: {score:.2f}%")
+
+            print("\nCOGNITIVE ASSISTANT RESPONSE")
+            print(generate_response(dominant))
+
+            # Plot emotion scores
+            plt.figure(figsize=(8, 5))
+            plt.bar(
+                list(emotion_scores.keys()),
+                list(emotion_scores.values())
+            )
+            plt.title(f"Expression Scores - Face {i}")
+            plt.xlabel("Expression")
+            plt.ylabel("Model Score (%)")
+            plt.xticks(rotation=30)
+            plt.tight_layout()
+            plt.show()
+
+        print(
+            "\nNote: Facial expression predictions do not "
+            "reliably determine a person's actual feelings."
+        )
+
+    except ValueError:
+        print("No face detected. Try a clear facial image.")
+
+    except Exception as error:
+        print("Error during analysis:", error)
+
+
+if __name__ == "__main__":
+    main()
